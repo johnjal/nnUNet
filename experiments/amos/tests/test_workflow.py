@@ -20,6 +20,19 @@ def config(root):
 
 
 class WorkflowTests(unittest.TestCase):
+    def test_aug_amp_reuses_split_without_changing_legacy_selection(self):
+        old = dict(config('/tmp/amos-example'), split_mode='train50_val10', split_seed=12345)
+        new = dict(old, augmentation='on', amp=True, run_id='new-aug-amp-tta8')
+        w.validate(new)
+        self.assertEqual(w.themes(old), ('off',))
+        self.assertEqual(w.themes(config('/tmp/amos-example')), ('off', 'on'))
+        self.assertEqual(w.themes(new), ('on',))
+        self.assertEqual(w.trainer(new, 'on'), 'nnUNetTrainerAMOSAugAMP')
+        self.assertEqual(w.locations(old)['pre'], w.locations(new)['pre'])
+        self.assertNotEqual(w.locations(old)['results'], w.locations(new)['results'])
+        with self.assertRaises(ValueError):
+            w.validate(dict(new, augmentation='invalid'))
+
     def test_precision_changes_trainers_not_preprocessing(self):
         c=config('/tmp/amos-example')
         d=dict(c,amp=True,run_id='test-amp')
@@ -128,11 +141,12 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(math.isnan(w.repair_foreground_mean(fixed)['foreground_mean']['Dice']))
 
     def test_notebook_clean_and_valid(self):
-        nb=json.loads((REPO/'experiments/amos/notebooks/01_mri_augmentation_comparison.ipynb').read_text())
-        for cell in nb['cells']:
-            if cell['cell_type']=='code':
-                ast.parse(''.join(cell['source']))
-                self.assertEqual(cell['outputs'],[])
+        for name in ('01_mri_augmentation_comparison.ipynb', '02_mri_aug_amp_tta.ipynb'):
+            nb=json.loads((REPO/'experiments/amos/notebooks'/name).read_text())
+            for cell in nb['cells']:
+                if cell['cell_type']=='code':
+                    ast.parse(''.join(cell['source']))
+                    self.assertEqual(cell['outputs'],[])
 
 
 class NetworkTests(unittest.TestCase):

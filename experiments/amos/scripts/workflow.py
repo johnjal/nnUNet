@@ -37,6 +37,8 @@ def sha(path):
 
 
 def validate(c):
+    if 'augmentation' in c and c['augmentation'] not in ('on', 'off'):
+        raise ValueError('augmentation must be on or off')
     if c.get('split_mode') not in (None, 'train50_val10'):
         raise ValueError('Unknown split mode')
     if c.get('split_mode') == 'train50_val10' and type(c.get('split_seed')) is not int:
@@ -58,6 +60,8 @@ def validate(c):
 
 
 def themes(c):
+    if 'augmentation' in c:
+        return (c['augmentation'],)
     return ('off',) if c.get('split_mode') == 'train50_val10' else ('off', 'on')
 
 
@@ -286,7 +290,8 @@ def best(c, theme):
         raise FileNotFoundError('Best checkpoint missing')
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
-    pred = (AMOSAMPPredictor if c['amp'] else AMOSPredictor)(device=torch.device('cuda'),perform_everything_on_device=False)
+    pred = (AMOSAMPPredictor if c['amp'] else AMOSPredictor)(device=torch.device('cuda'),perform_everything_on_device=False,
+                                                          use_mirroring=True)
     pred.initialize_from_trained_model_folder(str(model_dir(c,theme)), use_folds=(0,), checkpoint_name=Path(checkpoint).name)
     ids = read(p['pre']/'splits_final.json')[0]['val']
     output.mkdir(parents=True,exist_ok=True)
